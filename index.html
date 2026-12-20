@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<title>स्टॉक डिटेल्स – Stock Details</title>
+<meta name="claude:search" content="Hospital store stock lookup app. Upload the daily batchwise stock report PDF, then search medicines to see total stock, batch numbers, expiry dates and quantities. A near-expiry tab lists batches expiring in 3, 6 or 12 months. Similar to the e-Aushadhi Stock Details screen.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#eef2f4;--card:#fff;--ink:#14262e;--mute:#5d727c;--line:#d5dee3;--pri:#0b6b8a;--priInk:#fff;--qty:#0b6b8a;--exp:#c0262d;--r3:#d9480f;--r6:#b7791f;--r12:#6b7d1f;--ok:#2f7d4f;--hd:#0b3c4d;--alt:#f4f8fa}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e171b;--card:#16232a;--ink:#e6eef1;--mute:#93a8b1;--line:#27383f;--pri:#4cb5d6;--priInk:#06222b;--qty:#6cc6e4;--exp:#ff7b80;--r3:#ff9a62;--r6:#e8b84d;--r12:#b5c95a;--ok:#6fcf97;--hd:#0a1c23;--alt:#1b2c34}}
+:root[data-theme="dark"]{--bg:#0e171b;--card:#16232a;--ink:#e6eef1;--mute:#93a8b1;--line:#27383f;--pri:#4cb5d6;--priInk:#06222b;--qty:#6cc6e4;--exp:#ff7b80;--r3:#ff9a62;--r6:#e8b84d;--r12:#b5c95a;--ok:#6fcf97;--hd:#0a1c23;--alt:#1b2c34}
+*{box-sizing:border-box}
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,sans-serif;min-height:100vh}
+header{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--hd);color:#fff;padding:10px 14px}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--hd);z-index:10}
+.row{display:flex;align-items:center;gap:10px}
+h1{font-size:19px;margin:0;font-weight:700;line-height:1.2}
+.sub{font-size:13px;opacity:.85}
+button{font:inherit;cursor:pointer}
+.up{margin-left:auto;background:#fff;color:#0b3c4d;border:0;border-radius:8px;padding:7px 12px;font-weight:700;white-space:nowrap}
+.back{background:none;border:0;color:#fff;font-size:24px;padding:0 6px 0 0}
+.tabs{display:flex;background:var(--card);border-bottom:1px solid var(--line)}
+.tabs button{flex:1;padding:11px 4px;background:none;border:0;border-bottom:3px solid transparent;color:var(--mute);font-weight:600}
+.tabs button[aria-selected=true]{color:var(--pri);border-bottom-color:var(--pri)}
+main{padding:12px 12px 40px;max-width:720px;margin:0 auto}
+.tot{font-weight:700;margin:2px 2px 8px}.tot b{color:var(--qty)}
+.search{width:100%;padding:12px 14px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font:inherit;margin-bottom:10px}
+.search:focus,.chip:focus-visible,button:focus-visible{outline:2px solid var(--pri);outline-offset:1px}
+.card{background:var(--card);border-radius:10px;padding:11px 13px;margin-bottom:8px;border:1px solid var(--line);display:block;width:100%;text-align:left;color:var(--ink)}
+.card:nth-child(even){background:var(--alt)}
+.nm{font-weight:600;overflow-wrap:anywhere}
+.meta{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px;flex-wrap:wrap;font-size:14px;color:var(--mute)}
+.q{font-weight:700;color:var(--qty);font-size:16px}
+.tag{display:inline-block;border-radius:6px;padding:1px 8px;font-size:12.5px;font-weight:700;border:1.5px solid currentColor}
+.t0{color:var(--exp)}.t3{color:var(--r3)}.t6{color:var(--r6)}.t12{color:var(--r12)}.tok{color:var(--ok)}
+.chips{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:10px}
+.chip{border:1.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:20px;padding:5px 13px;font-weight:600}
+.chip[aria-pressed=true]{background:var(--pri);color:var(--priInk);border-color:var(--pri)}
+.sum{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 13px;margin-bottom:10px;font-weight:600}
+.empty{text-align:center;padding:48px 18px;color:var(--mute)}
+.empty b{display:block;color:var(--ink);font-size:18px;margin-bottom:6px}
+.msg{padding:9px 12px;border-radius:8px;background:var(--card);border:1px solid var(--line);margin-bottom:10px;font-size:14px}
+.big{font-size:18px}
+</style>
+</head>
+<body>
+<header id="hd"></header>
+<div class="tabs" id="tabs" role="tablist"><button role="tab" data-t="stock">स्टॉक Stock</button><button role="tab" data-t="exp">Near Expiry</button></div>
+<main id="app"></main>
+<input type="file" id="file" accept="application/pdf" multiple hidden>
+<script type="module">
+import * as pdfjsLib from './pdf.min.mjs';
+function parseStock(raw){
+  let t=raw.replace(/Page\s+\d+\s+of\s+\d+/g,' ');
+  t=t.replace(/Totals\s+[\d.]+\s+[\d.]+/g,' ');
+  const H=/Sr\.?\s*No\s+ITEM NAME\s+STORE\s+BATCH NUMBER\s+EXPIRY\s+DATE\s+COST\s+GST\s+TOTAL\s+QUANTITY\s+TOTAL\s+COST\s+PRICE\s+SALE\s+PRICE/g;
+  let last=0,m;while((m=H.exec(t)))last=m.index+m[0].length;
+  const first=t.search(H);
+  t=t.replace(H,' ');
+  if(first>0)t=t.slice(first-0);
+  t=t.replace(/\s+/g,' ').trim();
+  const R=/DH KEKRI\s+(?:MNDY\s+)?(?:STORE\s+)?(\S+)\s+(\d{2}\/\d{2}\/\d{4})\s+([\d.]+)\s+(\d+)\s+(\d+)\s+([\d.]+)(?:\s+([\d.]+))?/g;
+  const recs=[];let prevEnd=0,exp=1,cur=null;const items=[];const warn=[];
+  while((m=R.exec(t))){
+    let seg=t.slice(prevEnd,m.index).trim().replace(/^(?:MNDY\s+)?STORE\s*/,'');
+    if(!items.length){const n0=seg.match(/^(\d+)/);if(n0)exp=+n0[1];}
+    let name='',sr=exp,mm;
+    mm=seg.match(new RegExp('^(\\d+) ([\\d.]+) '+exp+'(?: (.*))?$'));
+    if(mm){name=mm[3]||'';cur=null;}
+    else{mm=seg.match(new RegExp('^'+exp+'(?: (.*))?$'));
+      if(mm)name=mm[1]||'';
+      else{warn.push('Sr '+exp);const x=seg.match(new RegExp('(?:^| )'+exp+'(?: (.*))?$'));name=x?(x[1]||''):'';}
+    }
+    if(name||!cur){cur={name:name.trim(),code:'',batches:[]};const c=cur.name.match(/\[([^\]]+)\]\s*$/);if(c){cur.code=c[1];}items.push(cur);}
+    const [d,mo,y]=m[2].split('/');
+    cur.batches.push({batch:m[1],exp:y+'-'+mo,expDay:y+'-'+mo+'-'+d,cost:+m[3],gst:+m[4],qty:+m[5],val:+m[6],sale:m[7]?+m[7]:0});
+    prevEnd=R.lastIndex;exp++;
+  }
+  return {items,warn,count:exp-1};
+}
+var ask=false,S={items:[],date:null,hosp:'',files:[]},tab='stock',q='',win=6,view=null,msg='';
+var MON=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+var $=function(i){return document.getElementById(i)};
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function fmt(n){return Number(n).toLocaleString('en-IN',{maximumFractionDigits:2})}
+function load(){try{var d=localStorage.getItem('stk');if(d)S=JSON.parse(d)}catch(e){}}
+function save(){try{localStorage.setItem('stk',JSON.stringify(S))}catch(e){msg='डेटा फ़ोन में सेव नहीं हो पाया; पेज बंद होने पर दोबारा अपलोड करना होगा।'}}
+function refDate(){return S.date?new Date(S.date+'T00:00:00'):new Date()}
+function left(b){var r=refDate(),p=b.expDay.split('-').map(Number);var e=new Date(p[0],p[1]-1,p[2]);var m=(e.getFullYear()-r.getFullYear())*12+(e.getMonth()-r.getMonth());if(e<r)return -1;return m}
+function tag(b){var m=left(b);if(m<0)return ['t0','Expired'];if(m<=3)return ['t3','≤3 माह'];if(m<=6)return ['t6','≤6 माह'];if(m<=12)return ['t12','≤12 माह'];return ['tok','OK']}
+function ex(b){var p=b.exp.split('-');return MON[+p[1]-1]+'/'+p[0]}
+function total(it){return it.batches.reduce(function(a,b){return a+b.qty},0)}
+function head(){
+  var h=$('hd');
+  if(view!==null){var it=S.items[view];h.innerHTML='<div class="row"><button class="back" id="bk" aria-label="वापस">←</button><div><h1>Batch List</h1><div class="sub">('+it.batches.length+' Results)</div></div></div>';$('bk').onclick=function(){view=null;render()};return}
+  h.innerHTML='<div class="row"><div><h1>Stock Details</h1><div class="sub">'+esc(S.hosp||'PDF अपलोड करें')+(S.date?' · रिपोर्ट '+S.date.split('-').reverse().join('/'):'')+'</div></div><button class="up" id="upb">PDF जोड़ें</button></div>';
+  $('upb').onclick=function(){$('file').click()};
+}
+function render(){
+  head();$('tabs').style.display=view!==null?'none':'flex';
+  [].forEach.call($('tabs').children,function(b){b.setAttribute('aria-selected',b.dataset.t===tab)});
+  var a=$('app'),h=msg?'<div class="msg">'+esc(msg)+'</div>':'';
+  if(!S.items.length){a.innerHTML=h+'<div class="empty"><b>अभी कोई स्टॉक डेटा नहीं है</b>ऊपर “PDF जोड़ें” दबाकर Stock Report (Batchwise) की एक या ज़्यादा PDF चुनें। एक-एक करके भी जोड़ सकते हैं।</div>';return}
+  if(view!==null){var it=S.items[view];a.innerHTML='<div class="sum big">'+esc(it.name)+'<div class="meta"><span>कुल स्टॉक</span><span class="q">'+fmt(total(it))+'</span></div></div>'+it.batches.slice().sort(function(x,y){return x.expDay<y.expDay?-1:1}).map(bc).join('');return}
+  var f=q.trim().toLowerCase();
+  if(tab==='stock'){
+    var L=S.items.map(function(it,i){return [it,i]}).filter(function(p){return !f||p[0].name.toLowerCase().indexOf(f)>-1||p[0].batches.some(function(b){return b.batch.toLowerCase().indexOf(f)>-1})});
+    a.innerHTML=h+'<div class="tot">Total Drug List : <b>'+L.length+'</b></div>'+clr()+'<input class="search" id="sr" type="search" placeholder="दवा या बैच नंबर खोजें" value="'+esc(q)+'" autocomplete="off">'+(L.length?L.map(function(p){var it=p[0],m=Math.min.apply(null,it.batches.filter(function(b){return b.qty>0}).map(left).concat([999])),tg=m<999?tag({expDay:it.batches.slice().sort(function(x,y){return x.expDay<y.expDay?-1:1})[0].expDay}):null;
+      var first=it.batches.slice().sort(function(x,y){return x.expDay<y.expDay?-1:1})[0];var t=tag(first);
+      return '<button class="card" data-i="'+p[1]+'"><div class="nm">'+esc(it.name)+'</div><div class="meta"><span class="tag '+t[0]+'">पहली एक्सपायरी '+ex(first)+'</span><span>Stock Quantity : <span class="q">'+fmt(total(it))+'</span></span></div></button>'}).join(''):'<div class="empty">कोई दवा नहीं मिली</div>');
+    [].forEach.call(a.querySelectorAll('.card'),function(c){c.onclick=function(){view=+c.dataset.i;scrollTo(0,0);render()}});
+  }else{
+    var R=[];S.items.forEach(function(it){it.batches.forEach(function(b){if(b.qty>0&&left(b)<=win&&(!f||it.name.toLowerCase().indexOf(f)>-1||b.batch.toLowerCase().indexOf(f)>-1))R.push([it,b])})});
+    R.sort(function(x,y){return x[1].expDay<y[1].expDay?-1:1});
+    var v=R.reduce(function(s,p){return s+p[1].val},0);
+    a.innerHTML=h+'<div class="chips">'+[3,6,12].map(function(w){return '<button class="chip" data-w="'+w+'" aria-pressed="'+(win===w)+'">'+w+' माह में</button>'}).join('')+'</div><input class="search" id="sr" type="search" placeholder="दवा या बैच खोजें" value="'+esc(q)+'" autocomplete="off"><div class="sum">'+R.length+' बैच · कुल कीमत ₹'+fmt(v)+'<div class="sub" style="color:var(--mute);font-weight:400">Expired बैच भी शामिल हैं (सबसे ऊपर)</div></div>'+(R.length?R.map(function(p){return bc(p[1],p[0].name)}).join(''):'<div class="empty">इस अवधि में कोई बैच एक्सपायर नहीं हो रहा</div>');
+    [].forEach.call(a.querySelectorAll('.chip'),function(c){c.onclick=function(){win=+c.dataset.w;render()}});
+  }
+  wire();var s=$('sr');if(s){s.oninput=function(){q=s.value;var p=s.selectionStart;render();var n=$('sr');n.focus();n.setSelectionRange(p,p)}}
+}
+function bc(b,name){var t=tag(b);return '<div class="card">'+(name?'<div class="nm">'+esc(name)+'</div>':'')+'<div><b>Batch No :</b> '+esc(b.batch)+'</div><div class="meta" style="margin-top:2px"><span><b>Expiry Date :</b> '+ex(b)+' <span class="tag '+t[0]+'">'+t[1]+'</span></span><span>Stock Quantity : <span class="q">'+fmt(b.qty)+'</span></span></div><div class="meta" style="margin-top:2px"><span>दर ₹'+fmt(b.cost)+'/यूनिट</span><span>कीमत ₹'+fmt(b.val)+'</span></div></div>'}
+$('tabs').onclick=function(e){var t=e.target.dataset&&e.target.dataset.t;if(t){tab=t;msg='';render()}};
+function clr(){return '<div class="chips"><span class="sub" style="color:var(--mute);align-self:center">'+(S.files||[]).length+' PDF जुड़ी</span>'+(ask?'<button class="chip" id="yes">हाँ, सब हटाएँ</button><button class="chip" id="no">रहने दें</button>':'<button class="chip" id="clr">डेटा साफ़ करें</button>')+'</div>'}
+function wire(){var c=$('clr'),y=$('yes'),n=$('no');if(c)c.onclick=function(){ask=true;render()};if(n)n.onclick=function(){ask=false;render()};if(y)y.onclick=function(){S={items:[],date:null,hosp:'',files:[]};ask=false;save();msg='सारा डेटा हटा दिया गया';render()}}
+function key(n){return n.toLowerCase().replace(/\s+/g,' ').trim()}
+function merge(list){var M={};S.items.forEach(function(it){M[key(it.name)]=it});
+  list.forEach(function(it){var o=M[key(it.name)];if(!o){S.items.push(it);M[key(it.name)]=it;return}
+    it.batches.forEach(function(b){var j=o.batches.findIndex(function(x){return x.batch===b.batch&&x.expDay===b.expDay});if(j<0)o.batches.push(b);else o.batches[j]=b})});
+  S.items.sort(function(a,b){return key(a.name)<key(b.name)?-1:1})}
+$('file').onchange=async function(e){
+  var fl=[].slice.call(e.target.files).sort(function(a,b){return a.name<b.name?-1:1});if(!fl.length)return;
+  msg='PDF पढ़ी जा रही है…';render();var notes=[];
+  pdfjsLib.GlobalWorkerOptions.workerSrc='./pdf.worker.min.mjs';
+  for(var k=0;k<fl.length;k++){var f=fl[k];
+    try{
+      var pdf=await pdfjsLib.getDocument({data:await f.arrayBuffer(),isEvalSupported:false}).promise,txt='';
+      for(var i=1;i<=pdf.numPages;i++){var c=await (await pdf.getPage(i)).getTextContent();txt+=c.items.map(function(x){return x.str}).join(' ')+' '}
+      txt=txt.replace(/(\S)\s+(\{\d+\})/g,'$1$2');
+      var r=parseStock(txt);
+      if(!r.items.length)throw new Error('बैचवाइज़ स्टॉक की लाइनें नहीं मिलीं');
+      var d=txt.match(/(\d{2})\/(\d{2})\/(\d{4})\s+All/),date=d?d[3]+'-'+d[1]+'-'+d[2]:new Date().toISOString().slice(0,10);
+      var hosp=(txt.match(/GOVT HOSPITAL [A-Z ]+?(?= NEAR)/)||[''])[0];
+      if(S.date&&date<S.date){notes.push(f.name+': पुरानी तारीख की है, छोड़ी');continue}
+      if(!S.date||date>S.date)S={items:[],date:date,hosp:hosp,files:[]};
+      if(!r.items[0].name)r.items[0].name=S.tail||'(पिछली PDF से जुड़ा बैच)';merge(r.items);S.tail=r.items[r.items.length-1].name;S.files=(S.files||[]).concat(f.name);
+      notes.push(r.items.reduce(function(a,it){return a+it.batches.length},0)+' बैच जुड़े'+(r.warn.length?' (⚠ '+r.warn.length+' लाइनें जाँचें)':''));
+    }catch(err){notes.push(f.name+': पढ़ नहीं पाया – '+err.message)}
+  }
+  save();q='';view=null;ask=false;
+  var nb=S.items.reduce(function(a,it){return a+it.batches.length},0);
+  msg='कुल '+S.items.length+' आइटम, '+nb+' बैच। '+notes.join('; ');
+  e.target.value='';render();
+};
+
+load();render();
+</script>
+</body>
+</html>
