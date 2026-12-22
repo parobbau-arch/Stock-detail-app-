@@ -22,7 +22,7 @@ button{font:inherit;cursor:pointer}
 .up{margin-left:auto;background:#fff;color:#0b3c4d;border:0;border-radius:8px;padding:7px 12px;font-weight:700;white-space:nowrap}
 .back{background:none;border:0;color:#fff;font-size:24px;padding:0 6px 0 0}
 .tabs{display:flex;background:var(--card);border-bottom:1px solid var(--line)}
-.tabs button{flex:1;padding:11px 4px;background:none;border:0;border-bottom:3px solid transparent;color:var(--mute);font-weight:600}
+.tabs button{flex:1;padding:11px 2px;font-size:14px;background:none;border:0;border-bottom:3px solid transparent;color:var(--mute);font-weight:600}
 .tabs button[aria-selected=true]{color:var(--pri);border-bottom-color:var(--pri)}
 main{padding:12px 12px 40px;max-width:720px;margin:0 auto}
 .tot{font-weight:700;margin:2px 2px 8px}.tot b{color:var(--qty)}
@@ -47,7 +47,7 @@ main{padding:12px 12px 40px;max-width:720px;margin:0 auto}
 </head>
 <body>
 <header id="hd"></header>
-<div class="tabs" id="tabs" role="tablist"><button role="tab" data-t="stock">स्टॉक Stock</button><button role="tab" data-t="exp">Near Expiry</button><button role="tab" data-t="dept">विभाग</button></div>
+<div class="tabs" id="tabs" role="tablist"><button role="tab" data-t="stock">स्टॉक Stock</button><button role="tab" data-t="exp">Near Expiry</button><button role="tab" data-t="dept">विभाग</button><button role="tab" data-t="loan">लोन</button></div>
 <main id="app"></main>
 <input type="file" id="file" accept="application/pdf" multiple hidden>
 <script type="module">
@@ -98,20 +98,20 @@ function head(){
   h.innerHTML='<div class="row"><div><h1>Stock Details</h1><div class="sub">'+esc(S.hosp||'PDF अपलोड करें')+(S.date?' · रिपोर्ट '+S.date.split('-').reverse().join('/'):'')+'</div></div><button class="up" id="upb">PDF जोड़ें</button></div>';
   $('upb').onclick=function(){$('file').click()};
 }
-function render(){
+function render0(){
   head();$('tabs').style.display=view!==null?'none':'flex';
   [].forEach.call($('tabs').children,function(b){b.setAttribute('aria-selected',b.dataset.t===tab)});
   var a=$('app'),h=msg?'<div class="msg">'+esc(msg)+'</div>':'';
-  if(!S.items.length){a.innerHTML=h+'<div class="empty"><b>अभी कोई स्टॉक डेटा नहीं है</b>ऊपर “PDF जोड़ें” दबाकर Stock Report (Batchwise) की एक या ज़्यादा PDF चुनें। एक-एक करके भी जोड़ सकते हैं।</div>';return}
+  if(!S.items.length&&tab!=='loan'){a.innerHTML=h+'<div class="empty"><b>अभी कोई स्टॉक डेटा नहीं है</b>ऊपर “PDF जोड़ें” दबाकर Stock Report (Batchwise) की एक या ज़्यादा PDF चुनें। एक-एक करके भी जोड़ सकते हैं।</div>';return}
   if(view!==null){var it=S.items[view];a.innerHTML='<div class="sum big">'+esc(it.name)+'<div class="meta"><span>कुल स्टॉक</span><span class="q">'+fmt(total(it))+'</span></div></div>'+it.batches.slice().sort(function(x,y){return x.expDay<y.expDay?-1:1}).map(bc).join('');return}
   var f=q.trim().toLowerCase();
   if(tab==='stock'){
     var L=S.items.map(function(it,i){return [it,i]}).filter(function(p){return !f||p[0].name.toLowerCase().indexOf(f)>-1||p[0].batches.some(function(b){return b.batch.toLowerCase().indexOf(f)>-1})});
     a.innerHTML=h+'<div class="tot">Total Drug List : <b>'+L.length+'</b></div>'+clr()+'<input class="search" id="sr" type="search" placeholder="दवा या बैच नंबर खोजें" value="'+esc(q)+'" autocomplete="off">'+(L.length?L.map(function(p){var it=p[0],m=Math.min.apply(null,it.batches.filter(function(b){return b.qty>0}).map(left).concat([999])),tg=m<999?tag({expDay:it.batches.slice().sort(function(x,y){return x.expDay<y.expDay?-1:1})[0].expDay}):null;
       var first=it.batches.slice().sort(function(x,y){return x.expDay<y.expDay?-1:1})[0];var t=tag(first);
-      return '<button class="card" data-i="'+p[1]+'"><div class="nm">'+esc(it.name)+'</div><div class="meta"><span class="tag '+t[0]+'">पहली एक्सपायरी '+ex(first)+'</span><span>Stock Quantity : <span class="q">'+fmt(total(it))+'</span></span></div></button>'}).join(''):'<div class="empty">कोई दवा नहीं मिली</div>');
+      return '<button class="card" data-i="'+p[1]+'"><div class="nm">'+esc(it.name)+'</div><div class="meta"><span class="tag '+t[0]+'">पहली एक्सपायरी '+ex(first)+'</span><span>Stock Quantity : <span class="q">'+fmt(total(it))+'</span>'+lq(it)+'</span></div></button>'}).join(''):'<div class="empty">कोई दवा नहीं मिली</div>');
     [].forEach.call(a.querySelectorAll('.card'),function(c){c.onclick=function(){view=+c.dataset.i;scrollTo(0,0);render()}});
-  }else if(tab==='dept'){deptView(a,h);return}else{
+  }else if(tab==='dept'){deptView(a,h);return}else if(tab==='loan'){loanView(a,h);return}else{
     var R=[];S.items.forEach(function(it){it.batches.forEach(function(b){if(b.qty>0&&left(b)<=win&&(!f||it.name.toLowerCase().indexOf(f)>-1||b.batch.toLowerCase().indexOf(f)>-1))R.push([it,b])})});
     R.sort(function(x,y){return x[1].expDay<y[1].expDay?-1:1});
     var nd=new Set(R.map(function(p){return p[0].name})).size,v=R.reduce(function(s,p){return s+p[1].val},0);
@@ -163,9 +163,183 @@ function wd(a){[].forEach.call(a.querySelectorAll('[data-dw]'),function(c){c.onc
   [].forEach.call(a.querySelectorAll('[data-d]'),function(c){c.onclick=function(){dsel=c.dataset.d;render()}});
   [].forEach.call(a.querySelectorAll('input[data-k]'),function(c){c.onchange=function(){var k=c.dataset.k,v=[].filter.call(a.querySelectorAll('input[data-k]'),function(x){return x.dataset.k===k&&x.checked}).map(function(x){return x.value});DM[k]=v.length?v:['med'];sv('dmap',DM);render()}})}
 
+var LN=[],TB={},ME='',lsm='',lf='सभी',lmsg='',lask=null;
+var LD=['MOT / OT','इमरजेंसी','मेडिकल वार्ड','ICU','सर्जिकल वार्ड','इंजेक्शन रूम','लेबर रूम','OPD'];
+try{LN=JSON.parse(localStorage.getItem('loans')||'[]');TB=JSON.parse(localStorage.getItem('ltomb')||'{}');ME=localStorage.getItem('me')||''}catch(e){}
+function lsv(){sv('loans',LN)}
+var DBL=null,dbst='',dbmig=false,gotSrv=false;
+function sig(){return JSON.stringify(LN.map(function(l){return l.id}).sort())}
+function dbErr(e){dbst=(e&&e.code==='invalid_argument')?'लिखने की अनुमति नहीं है। ऐप के मालिक से Contributor/Editor एक्सेस माँगें':'सिंक में दिक्कत: '+((e&&e.message)||'');if(tab==='loan'&&AU)render()}
+function dbPut(l){if(DBL)DBL.doc('loans/'+l.id).set(l).catch(dbErr);else qput(l)}
+function dbDel(id){if(DBL)DBL.doc('loans/'+id).delete().catch(dbErr);else qdel(id)}
+function dbInit(){
+  if(!(window.claude&&claude.use))return;
+  claude.use('db').then(function(db){
+    if(!db)return;DBL=db;
+    var tm=setTimeout(function(){dbst='सर्वर से अभी जुड़ नहीं पाया; जो दिख रहा है वह पुराना हो सकता है';if(tab==='loan'&&AU)render()},10000);
+    db.collection('loans').onSnapshot(function(snap){
+      if(snap.metadata.fromCache&&!gotSrv)return;
+      var remote=snap.docs.map(function(d){return d.data()}).filter(function(l){return l&&l.item&&l.qty>0});
+      if(!snap.metadata.fromCache){gotSrv=true;clearTimeout(tm);dbst='';
+        if(!dbmig&&!localStorage.getItem('dbmig')){dbmig=true;try{localStorage.setItem('dbmig','1')}catch(e){}
+          var ids={};remote.forEach(function(l){ids[l.id]=1});
+          LN.forEach(function(l){if(!ids[l.id]&&!TB[l.id]){remote.push(l);db.doc('loans/'+l.id).set(l).catch(dbErr)}})}}
+      var before=sig();LN=remote;lsv();
+      if(before!==sig()&&tab==='loan'&&AU){var ae=document.activeElement;if(!(ae&&ae.closest&&ae.closest('#app')&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName)))render()}
+    },function(e){dbErr(e);DBL=null})
+  }).catch(function(){})
+}
+function syncBar(){if(DBL)return '<div class="msg">🟢 साझा सिंक चालू: दोनों फ़ोन में लोन अपने आप दिखेंगे'+(dbst?'<br>'+esc(dbst):'')+'</div>';if(restOn())return rerr?'<div class="msg">⚠ सर्वर से जुड़ नहीं पाया ('+esc(rerr)+'). आपका डेटा फ़ोन में सुरक्षित है, नेट आने पर अपने आप सिंक होगा।</div>':'<div class="msg">🟢 सर्वर सिंक चालू'+(rtime?' · अंतिम '+rtime:'')+'</div>';if(window.claude&&claude.use)return '<div class="msg">⚪ साझा सिंक अभी उपलब्ध नहीं (अकाउंट या अनुमति चाहिए)। कोड से मिलाएँ।</div>';return ''}
+function enc(o){return 'STKLOAN1:'+btoa(unescape(encodeURIComponent(JSON.stringify(o))))}
+function dec(t){var i=t.indexOf('STKLOAN1:');if(i<0)throw new Error('x');return JSON.parse(decodeURIComponent(escape(atob(t.slice(i+9).replace(/\s+/g,'')))))}
+function mine(){var n=Date.now();Object.keys(TB).forEach(function(k){if(n-TB[k]>60*864e5)delete TB[k]});return {v:1,loans:LN,tomb:TB}}
+function cpy(t){var x=document.createElement('textarea');x.value=t;document.body.appendChild(x);x.select();var ok=false;try{ok=document.execCommand('copy')}catch(e){}document.body.removeChild(x);if(!ok&&navigator.clipboard){navigator.clipboard.writeText(t);ok=true}return ok}
+function mergeIn(p){var have={},add=0;Object.keys(p.tomb||{}).forEach(function(k){if(!TB[k])TB[k]=p.tomb[k]});var b=LN.length;LN.filter(function(l){return TB[l.id]}).forEach(function(l){dbDel(l.id)});LN=LN.filter(function(l){return !TB[l.id]});var del=b-LN.length;LN.forEach(function(l){have[l.id]=1});
+  (p.loans||[]).forEach(function(l){if(l&&l.item&&l.qty>0&&!have[l.id]&&!TB[l.id]){LN.push(l);dbPut(l);add++}});lsv();sv('ltomb',TB);return [add,del]}
+function td(){var d=new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)}
+function dd(x){return x.split('-').reverse().join('/')}
+function ago(x){return Math.max(0,Math.round((new Date(td()+'T00:00:00')-new Date(x+'T00:00:00'))/864e5))}
+function lq(it){var s=0;LN.forEach(function(l){if(l.item===it.name)s+=l.qty});return s?'<span class="tag t3" style="margin-left:6px">लोन पर '+fmt(s)+'</span>':''}
+function findItem(v){var k=key(v);return S.items.filter(function(i){return key(i.name)===k})[0]}
+function loanView(a,h){
+  var ds={};LN.forEach(function(l){ds[l.dept]=(ds[l.dept]||0)+1});
+  if(lf!=='सभी'&&!ds[lf])lf='सभी';
+  var L=LN.filter(function(l){return lf==='सभी'||l.dept===lf}).sort(function(x,y){return x.date<y.date?-1:x.date>y.date?1:x.id-y.id});
+  var o=h+syncBar()+'<div class="sum"><b>नया लोन जोड़ें</b><div style="font-weight:400;margin-top:8px">'
+   +'<input class="search" id="li" list="dl" placeholder="दवा / आइटम का नाम" autocomplete="off" style="margin-bottom:6px"><datalist id="dl">'+S.items.map(function(i){return '<option value="'+esc(i.name)+'">'}).join('')+'</datalist>'
+   +'<select class="search" id="lb" style="margin-bottom:6px"><option value="">बैच (वैकल्पिक)</option></select>'
+   +'<input class="search" id="lq" type="number" min="1" inputmode="numeric" placeholder="मात्रा" style="margin-bottom:6px">'
+   +'<select class="search" id="ld" style="margin-bottom:6px">'+LD.map(function(d){return '<option>'+esc(d)+'</option>'}).join('')+'<option value="__o">अन्य विभाग…</option></select>'
+   +'<input class="search" id="lo" placeholder="विभाग का नाम लिखें" style="display:none;margin-bottom:6px">'
+   +'<input class="search" id="lt" type="date" value="'+td()+'" style="margin-bottom:6px">'
+   +'<input class="search" id="ln" placeholder="किसने लिया / टिप्पणी (वैकल्पिक)" style="margin-bottom:6px">'
+   +'<button class="chip" id="la" style="background:var(--pri);color:var(--priInk);border-color:var(--pri)">लोन जोड़ें</button> <span id="lm" class="sub" style="color:var(--mute)">'+esc(lmsg)+'</span></div></div>';
+  o+='<div class="tot">बाकी लोन: <b>'+LN.length+'</b> आइटम · <b>'+Object.keys(ds).length+'</b> विभाग</div>';
+  if(LN.length)o+='<div class="chips">'+['सभी'].concat(Object.keys(ds)).map(function(d){return '<button class="chip" data-lf="'+esc(d)+'" aria-pressed="'+(lf===d)+'">'+esc(d)+(d==='सभी'?'':' ('+ds[d]+')')+'</button>'}).join('')+'<button class="chip" id="lc">सूची कॉपी करें</button></div>';
+  o+=L.length?L.map(function(l){var n=ago(l.date);return '<div class="card"><div class="nm">'+esc(l.item)+'</div><div style="margin-top:2px">'+(l.batch?'<b>Batch :</b> '+esc(l.batch)+' · ':'')+'<b>मात्रा :</b> <span class="q">'+fmt(l.qty)+'</span></div><div class="meta"><span><b>'+esc(l.dept)+'</b></span><span>'+dd(l.date)+' <span class="tag '+(n>=7?'t3':'tok')+'">'+n+' दिन से</span></span></div>'+((l.note||l.by)?'<div class="meta" style="margin-top:2px"><span>'+esc(l.note||'')+'</span><span>'+(l.by?'– '+esc(l.by):'')+'</span></div>':'')
+   +'<div class="chips" style="margin:8px 0 0">'+(lask===l.id?'<button class="chip" data-ly="'+l.id+'">हाँ, वाउचर हो गया – हटाएँ</button><button class="chip" id="lnn">रहने दें</button>':'<button class="chip" data-lk="'+l.id+'">वाउचर जारी हो गया ✓</button>')+'</div></div>'}).join(''):'<div class="empty">'+(LN.length?'इस विभाग का कोई लोन नहीं':'अभी कोई लोन दर्ज नहीं है')+'</div>';
+  o+='<details class="sum" style="margin-top:10px"'+(lsm?' open':'')+'><summary>दूसरे स्टाफ़ के साथ लोन मिलाएँ</summary><div style="font-weight:400;margin-top:8px"><input class="search" id="lme" placeholder="मेरा नाम" value="'+esc(ME)+'" style="margin-bottom:6px"><div class="sub" style="color:var(--mute);margin-bottom:6px">1) “मेरा कोड भेजें” दबाकर WhatsApp पर दूसरे को भेजें। 2) दूसरे का कोड नीचे चिपकाकर “मिलाएँ” दबाएँ। दोनों तरफ़ करने पर दोनों के पास एक जैसी सूची रहेगी, हटाया हुआ लोन भी हट जाएगा।</div><button class="chip" id="lsend">मेरा कोड भेजें</button><textarea class="search" id="lsy" rows="3" placeholder="दूसरे का कोड यहाँ चिपकाएँ" style="margin:8px 0 6px"></textarea><button class="chip" id="lmerge">मिलाएँ</button><div id="lsm" style="margin-top:6px">'+esc(lsm)+'</div></div></details>';
+  a.innerHTML=o;
+  $('lme').oninput=function(){ME=$('lme').value.trim();try{localStorage.setItem('me',ME)}catch(e){}};
+  $('lsend').onclick=function(){var c=enc(mine());if(navigator.share){navigator.share({text:c}).catch(function(){})}else{$('lsm').textContent=cpy(c)?'कोड कॉपी हो गया, WhatsApp में चिपकाकर भेजें':'कोड कॉपी नहीं हुआ'}};
+  $('lmerge').onclick=function(){try{var r=mergeIn(dec($('lsy').value));lsm=r[0]+' नए लोन जुड़े, '+r[1]+' हटे'}catch(e){lsm='कोड सही नहीं है। पूरा कोड STKLOAN1: से शुरू होकर चिपकाएँ'}render()};
+  var li=$('li'),lb=$('lb'),ld=$('ld'),lo=$('lo');
+  li.oninput=function(){var it=findItem(li.value);lb.innerHTML='<option value="">बैच (वैकल्पिक)</option>'+(it?it.batches.filter(function(b){return b.qty>0}).sort(function(x,y){return x.expDay<y.expDay?-1:1}).map(function(b){return '<option value="'+esc(b.batch)+'">'+esc(b.batch)+' · '+ex(b)+' · स्टॉक '+fmt(b.qty)+'</option>'}).join(''):'')};
+  ld.onchange=function(){lo.style.display=ld.value==='__o'?'block':'none'};
+  $('la').onclick=function(){var it=findItem(li.value),name=it?it.name:li.value.trim(),q=parseInt($('lq').value,10),dp=ld.value==='__o'?lo.value.trim():ld.value;
+    if(!name||!(q>0)||!dp||!$('lt').value){$('lm').textContent='आइटम, मात्रा, विभाग और तारीख भरें';return}
+    var nl={id:Date.now()*1000+Math.floor(Math.random()*1000),by:ME,item:name,batch:lb.value,qty:q,dept:dp,date:$('lt').value,note:$('ln').value.trim()};LN.push(nl);dbPut(nl);lsv();lmsg='जोड़ दिया ✓';lf='सभी';render()};
+  [].forEach.call(a.querySelectorAll('[data-lf]'),function(c){c.onclick=function(){lf=c.dataset.lf;lmsg='';render()}});
+  [].forEach.call(a.querySelectorAll('[data-lk]'),function(c){c.onclick=function(){lask=+c.dataset.lk;render()}});
+  [].forEach.call(a.querySelectorAll('[data-ly]'),function(c){c.onclick=function(){var id=+c.dataset.ly;LN=LN.filter(function(l){return l.id!==id});TB[id]=Date.now();sv('ltomb',TB);dbDel(id);lask=null;lsv();lmsg='हटा दिया';render()}});
+  if($('lnn'))$('lnn').onclick=function(){lask=null;render()};
+  if($('lc'))$('lc').onclick=function(){var t=document.createElement('textarea');t.value='लोन सूची'+(lf==='सभी'?'':' – '+lf)+'\n'+L.map(function(l,i){return (i+1)+'. '+l.item.replace(/\s+/g,' ').slice(0,90)+' | '+(l.batch?l.batch+' | ':'')+'मात्रा '+l.qty+' | '+l.dept+' | '+dd(l.date)}).join('\n');document.body.appendChild(t);t.select();var ok=false;try{ok=document.execCommand('copy')}catch(e){}if(!ok&&navigator.clipboard){navigator.clipboard.writeText(t.value);ok=true}document.body.removeChild(t);$('lc').textContent=ok?'कॉपी हो गया ✓':'कॉपी नहीं हुआ'};
+}
+
+var USERS=[],AU=null,panel=null,fails=0,lockUntil=0,amsg='';
+try{USERS=JSON.parse(localStorage.getItem('users')||'[]')}catch(e){}
+function usv(){sv('users',USERS)}
+function hx(a){return [].map.call(new Uint8Array(a),function(x){return ('0'+x.toString(16)).slice(-2)}).join('')}
+function nsalt(){var a=new Uint8Array(16);crypto.getRandomValues(a);return hx(a)}
+async function hp(pw,salt){
+  if(window.crypto&&crypto.subtle){var e=new TextEncoder(),k=await crypto.subtle.importKey('raw',e.encode(pw),'PBKDF2',false,['deriveBits']);return hx(await crypto.subtle.deriveBits({name:'PBKDF2',salt:e.encode(salt),iterations:100000,hash:'SHA-256'},k,256))}
+  var h=5381;(salt+pw).split('').forEach(function(c){h=((h<<5)+h+c.charCodeAt(0))|0});return 'f'+h}
+function encU(){return 'STKUSR1:'+btoa(unescape(encodeURIComponent(JSON.stringify({v:1,users:USERS,sync:(CFG.url?CFG:undefined)}))))}
+function decU(t){var i=t.indexOf('STKUSR1:');if(i<0)throw new Error('x');var p=JSON.parse(decodeURIComponent(escape(atob(t.slice(i+8).replace(/\s+/g,'')))));IMPSYNC=(p.sync&&p.sync.url&&p.sync.key)?p.sync:null;return (p.users||[]).filter(function(u){return u&&okId(u.id)&&u.name&&u.salt&&u.hash&&(u.role==='admin'||u.role==='staff')})}
+function uid(v){return v.trim().toLowerCase()}
+function okId(v){return /^[a-z0-9._-]{3,20}$/.test(v)}
+function render(){
+  if(!AU){authView();return}
+  if(panel==='users'){usersView();return}
+  render0();
+  $('hd').insertAdjacentHTML('beforeend','<div class="row" style="margin-top:6px;justify-content:space-between"><span class="sub">👤 '+esc(AU.name)+(AU.role==='admin'?' (एडमिन)':'')+'</span><span><button id="ausr" style="background:none;border:1px solid #fff8;color:#fff;border-radius:6px;padding:2px 9px;font-size:13px">यूज़र / पासवर्ड</button> <button id="aout" style="background:none;border:1px solid #fff8;color:#fff;border-radius:6px;padding:2px 9px;font-size:13px">लॉगआउट</button></span></div>');
+  $('ausr').onclick=function(){panel='users';amsg='';render()};
+  $('aout').onclick=function(){AU=null;panel=null;view=null;amsg='';render()};
+}
+function authView(){
+  var setup=!USERS.length;$('tabs').style.display='none';
+  $('hd').innerHTML='<div class="row"><div><h1>Stock Details</h1><div class="sub">'+(setup?'पहला सेटअप – एडमिन बनाएँ':'लॉगिन करें')+'</div></div></div>';
+  var f=function(id,ph,t){return '<input class="search" id="'+id+'" type="'+(t||'text')+'" placeholder="'+ph+'" autocomplete="off" autocapitalize="none" style="margin-bottom:8px">'};
+  $('app').innerHTML='<div class="sum">'+(setup?f('an','आपका नाम')+f('ai','यूज़र आईडी (कम से कम 3 अक्षर/अंक)')+f('ap','पासवर्ड (कम से कम 6 अक्षर)','password')+f('ap2','पासवर्ड दोबारा','password'):f('ai','यूज़र आईडी')+f('ap','पासवर्ड','password'))+'<button class="chip" id="ago" style="background:var(--pri);color:var(--priInk);border-color:var(--pri)">'+(setup?'एडमिन बनाएँ':'लॉगिन')+'</button><div id="am" style="margin-top:8px;color:var(--exp);font-weight:400">'+esc(amsg)+'</div></div>'+(setup?'<details class="sum" style="margin-top:10px"><summary>पहले से अकाउंट है? दूसरे फ़ोन का कोड लाएँ</summary><div style="font-weight:400;margin-top:8px"><textarea class="search" id="aic" rows="3" placeholder="अकाउंट कोड (STKUSR1: से शुरू) यहाँ चिपकाएँ" style="margin-bottom:6px"></textarea><button class="chip" id="aimp">अकाउंट लाएँ</button></div></details>':'');
+  if(setup)$('aimp').onclick=function(){try{var u=decU($('aic').value);if(!u.length)throw new Error('x');USERS=u;usv();if(IMPSYNC){CFG=IMPSYNC;sv('syncfg',CFG);rfirst=false}amsg='अकाउंट आ गए। अब अपनी यूज़र आईडी से लॉगिन करें।';render()}catch(e){$('am').textContent='कोड सही नहीं है। पूरा कोड STKUSR1: से शुरू होकर चिपकाएँ'}};
+  $('ago').onclick=async function(){
+    var i=uid($('ai').value),p=$('ap').value,m=$('am');
+    if(setup){var n=$('an').value.trim();
+      if(!n||!okId(i)){m.textContent='नाम भरें; यूज़र आईडी 3–20 अक्षर/अंक (a-z, 0-9) की हो';return}
+      if(p.length<6){m.textContent='पासवर्ड कम से कम 6 अक्षर का रखें';return}
+      if(p!==$('ap2').value){m.textContent='दोनों पासवर्ड एक जैसे नहीं हैं';return}
+      var s=nsalt();USERS.push({id:i,name:n,role:'admin',salt:s,hash:await hp(p,s)});usv();AU=USERS[0];ME=AU.name;amsg='';render();return}
+    if(Date.now()<lockUntil){m.textContent='बहुत गलत प्रयास। '+Math.ceil((lockUntil-Date.now())/1000)+' सेकंड रुकें';return}
+    var u=USERS.filter(function(x){return x.id===i})[0],h=u?await hp(p,u.salt):await hp(p,'x');
+    if(u&&h===u.hash){fails=0;AU=u;ME=u.name;amsg='';render()}else{fails++;if(fails>=5){lockUntil=Date.now()+30000;fails=0}m.textContent='यूज़र आईडी या पासवर्ड गलत है'}};
+  [].forEach.call($('app').querySelectorAll('input'),function(x){x.onkeydown=function(e){if(e.key==='Enter')$('ago').click()}});
+}
+function usersView(){
+  $('tabs').style.display='none';
+  $('hd').innerHTML='<div class="row"><button class="back" id="bk" aria-label="वापस">←</button><div><h1>यूज़र / पासवर्ड</h1><div class="sub">👤 '+esc(AU.name)+'</div></div></div>';
+  $('bk').onclick=function(){panel=null;amsg='';render()};
+  var adm=AU.role==='admin',f=function(id,ph,t){return '<input class="search" id="'+id+'" type="'+(t||'text')+'" placeholder="'+ph+'" autocomplete="off" autocapitalize="none" style="margin-bottom:6px">'};
+  var o=(amsg?'<div class="msg">'+esc(amsg)+'</div>':'')+'<div class="sum"><b>पासवर्ड बदलें</b><div style="font-weight:400;margin-top:8px">'+(adm?'<select class="search" id="pu" style="margin-bottom:6px">'+USERS.map(function(u){return '<option value="'+esc(u.id)+'"'+(u.id===AU.id?' selected':'')+'>'+esc(u.name)+' ('+esc(u.id)+')</option>'}).join('')+'</select>':'')+f('pn','नया पासवर्ड (6+ अक्षर)','password')+'<button class="chip" id="pc">बदलें</button></div></div>';
+  if(adm)o+='<div class="sum"><b>नया यूज़र जोड़ें</b><div style="font-weight:400;margin-top:8px">'+f('un','नाम')+f('ui','यूज़र आईडी')+f('up','पासवर्ड (6+ अक्षर)','password')+'<select class="search" id="ur" style="margin-bottom:6px"><option value="staff">स्टाफ़</option><option value="admin">एडमिन</option></select><button class="chip" id="ua">जोड़ें</button></div></div>'+sfBlock()+'<div class="sum"><b>अकाउंट दूसरे फ़ोन में ले जाएँ</b><div style="font-weight:400;margin-top:8px"><div class="sub" style="color:var(--mute);margin-bottom:6px">कोड में सभी यूज़र और उनके पासवर्ड (बदले हुए रूप में) हैं। इसे सिर्फ़ अपने स्टाफ़ को निजी चैट में भेजें और भेजने के बाद संदेश हटा दें।</div><button class="chip" id="aex">अकाउंट कोड भेजें</button><textarea class="search" id="aic2" rows="2" placeholder="दूसरे फ़ोन का कोड चिपकाकर नए यूज़र जोड़ें" style="margin:8px 0 6px"></textarea><button class="chip" id="aim2">कोड से यूज़र जोड़ें</button></div></div><div class="tot">सभी यूज़र</div>'+USERS.map(function(u){return '<div class="card"><div class="nm">'+esc(u.name)+' <span class="sub" style="color:var(--mute)">('+esc(u.id)+(u.role==='admin'?' · एडमिन':' · स्टाफ़')+')</span></div>'+(u.id!==AU.id?'<div class="chips" style="margin:8px 0 0"><button class="chip" data-ud="'+esc(u.id)+'">हटाएँ</button></div>':'')+'</div>'}).join('');
+  $('app').innerHTML=o;
+  $('pc').onclick=async function(){var t=adm?USERS.filter(function(u){return u.id===$('pu').value})[0]:AU,p=$('pn').value;if(p.length<6){amsg='पासवर्ड कम से कम 6 अक्षर का रखें';render();return}t.salt=nsalt();t.hash=await hp(p,t.salt);usv();amsg=t.name+' का पासवर्ड बदल गया ✓';render()};
+  if(adm){sfWire();$('aex').onclick=function(){var c=encU();if(navigator.share){navigator.share({text:c}).catch(function(){})}else{amsg=cpy(c)?'कोड कॉपी हो गया, WhatsApp पर भेजें':'कोड कॉपी नहीं हुआ';render()}};
+    $('aim2').onclick=function(){try{var u=decU($('aic2').value),n=0;u.forEach(function(x){if(!USERS.some(function(y){return y.id===x.id})){USERS.push(x);n++}});if(IMPSYNC&&!CFG.url){CFG=IMPSYNC;sv('syncfg',CFG);rfirst=false}usv();amsg=n+' नए यूज़र जुड़े';render()}catch(e){amsg='कोड सही नहीं है';render()}};
+    $('ua').onclick=async function(){var n=$('un').value.trim(),i=uid($('ui').value),p=$('up').value;
+      if(!n||!okId(i)){amsg='नाम भरें; यूज़र आईडी 3–20 अक्षर/अंक (a-z, 0-9) की हो';render();return}
+      if(USERS.some(function(u){return u.id===i})){amsg='यह यूज़र आईडी पहले से है';render();return}
+      if(p.length<6){amsg='पासवर्ड कम से कम 6 अक्षर का रखें';render();return}
+      var s=nsalt();USERS.push({id:i,name:n,role:$('ur').value,salt:s,hash:await hp(p,s)});usv();amsg=n+' जुड़ गए ✓';render()};
+    [].forEach.call($('app').querySelectorAll('[data-ud]'),function(c){c.onclick=function(){var i=c.dataset.ud;if(c.dataset.sure){USERS=USERS.filter(function(u){return u.id!==i});usv();amsg='यूज़र हटा दिया';render()}else{c.dataset.sure=1;c.textContent='पक्का हटाएँ?'}}})}
+}
+
+var CFG={url:'',key:''},PEND={},IMPSYNC=null,rtime='',rerr='',rbusy=false,rq2=false,rfirst=false,pstock=false,RINT=+localStorage.getItem('rint')||6000;
+try{CFG=JSON.parse(localStorage.getItem('syncfg')||'null')||CFG;PEND=JSON.parse(localStorage.getItem('lpend')||'{}')}catch(e){}
+function psv(){sv('lpend',PEND)}
+function restOn(){return !window.claude&&!!CFG.url&&!!CFG.key}
+function rbase(){return CFG.url.replace(/\/+$/,'')+'/stores/'+encodeURIComponent(CFG.key)}
+function rq(p,m,b){return fetch(rbase()+p+'.json',{method:m,headers:{'Content-Type':'application/json'},body:b===undefined?undefined:JSON.stringify(b)}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json()})}
+function qput(l){if(restOn()){PEND[l.id]='put';psv();rsync()}}
+function qdel(id){if(restOn()){PEND[id]='del';psv();rsync()}}
+function softRender(){var ae=document.activeElement;if(ae&&ae.closest&&ae.closest('#app')&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName))return;if(AU&&!panel)render()}
+async function pushStock(){await rq('/stock','PUT',S);await rq('/stockmeta','PUT',{ts:S.ts,date:S.date})}
+async function rsync(){
+  if(!restOn()||!AU)return;if(rbusy){rq2=true;return}
+  rbusy=true;var changed=false,hadErr=!!rerr;
+  try{
+    Object.keys(PEND).forEach(function(k){});
+    var ids=Object.keys(PEND);
+    for(var i=0;i<ids.length;i++){var id=ids[i];
+      if(PEND[id]==='put'){var l=LN.filter(function(x){return String(x.id)===id})[0];if(l)await rq('/loans/'+id,'PUT',l)}else await rq('/loans/'+id,'DELETE');
+      delete PEND[id];psv()}
+    if(pstock){await pushStock();pstock=false}
+    var r=(await rq('/loans','GET'))||{},remote=Object.keys(r).map(function(k){return r[k]}).filter(function(l){return l&&l.item&&l.qty>0});
+    if(!rfirst){rfirst=true;var have={};remote.forEach(function(l){have[l.id]=1});
+      for(var j=0;j<LN.length;j++){var x=LN[j];if(!have[x.id]&&!TB[x.id]){await rq('/loans/'+x.id,'PUT',x);remote.push(x)}}}
+    Object.keys(PEND).forEach(function(k){if(PEND[k]==='del')remote=remote.filter(function(l){return String(l.id)!==k});else{var lo=LN.filter(function(l){return String(l.id)===k})[0];if(lo&&!remote.some(function(l){return String(l.id)===k}))remote.push(lo)}});
+    var b4=sig();LN=remote;lsv();if(b4!==sig())changed=true;
+    var m=await rq('/stockmeta','GET');
+    if(m&&m.ts>(S.ts||0)){var st=await rq('/stock','GET');if(st&&st.items){S=st;S.files=S.files||[];save();changed=true}}
+    else if(!m&&S.items.length){S.ts=S.ts||Date.now();await pushStock()}
+    rtime=new Date().toTimeString().slice(0,8);rerr='';
+  }catch(e){rerr=e.message||'error'}
+  rbusy=false;
+  if(changed||(hadErr&&!rerr)||(!hadErr&&rerr))softRender();
+  if(rq2){rq2=false;rsync()}
+}
+function sfBlock(){if(window.claude)return '';return '<div class="sum"><b>सर्वर सिंक (Firebase)</b><div style="font-weight:400;margin-top:8px"><div class="sub" style="color:var(--mute);margin-bottom:6px">'+(restOn()?'🟢 चालू':'⚪ बंद')+' · चालू करने पर लोन और स्टॉक सभी फ़ोन में अपने आप मिलेंगे। सेटअप के लिए SERVER_SETUP_HI.txt देखें।</div><input class="search" id="sfu" placeholder="Database URL (https://…firebasedatabase.app)" value="'+esc(CFG.url)+'" style="margin-bottom:6px"><input class="search" id="sfk" placeholder="सिंक कुंजी (सभी फ़ोन में एक जैसी)" value="'+esc(CFG.key)+'" style="margin-bottom:6px"><div class="chips" style="margin:0"><button class="chip" id="sfg">नई कुंजी बनाएँ</button><button class="chip" id="sfs">सहेजें और जाँचें</button><button class="chip" id="sfx">बंद करें</button></div><div id="sfm" style="margin-top:6px"></div></div></div>'}
+function sfWire(){if(!$('sfs'))return;
+  $('sfg').onclick=function(){var a=new Uint8Array(12);crypto.getRandomValues(a);$('sfk').value=hx(a)};
+  $('sfs').onclick=async function(){var u=$('sfu').value.trim(),k=$('sfk').value.trim(),m=$('sfm'),old=CFG;
+    if(!/^(https:\/\/|http:\/\/localhost)\S+$/.test(u)||k.length<12||/[^A-Za-z0-9_-]/.test(k)){m.textContent='URL https:// से शुरू हो और कुंजी कम से कम 12 अक्षर/अंक की हो';return}
+    CFG={url:u.replace(/\/+$/,''),key:k};m.textContent='जाँच रहे हैं…';
+    try{await rq('/loans','GET');sv('syncfg',CFG);rfirst=false;rerr='';m.textContent='जुड़ गया ✓ सिंक शुरू हो गया';rsync()}catch(e){CFG=old;m.textContent='जुड़ नहीं पाया: '+e.message+' (URL और Firebase के नियम जाँचें)'}};
+  $('sfx').onclick=function(){CFG={url:'',key:''};sv('syncfg',CFG);amsg='सर्वर सिंक बंद किया';render()}}
+setInterval(function(){rsync()},RINT);window.addEventListener('online',function(){rsync()});document.addEventListener('visibilitychange',function(){if(!document.hidden)rsync()});
+dbInit();
 $('tabs').onclick=function(e){var t=e.target.dataset&&e.target.dataset.t;if(t){tab=t;msg='';render()}};
 function clr(){return '<div class="chips"><span class="sub" style="color:var(--mute);align-self:center">'+(S.files||[]).length+' PDF जुड़ी</span>'+(ask?'<button class="chip" id="yes">हाँ, सब हटाएँ</button><button class="chip" id="no">रहने दें</button>':'<button class="chip" id="clr">डेटा साफ़ करें</button>')+'</div>'}
-function wire(){var c=$('clr'),y=$('yes'),n=$('no');if(c)c.onclick=function(){ask=true;render()};if(n)n.onclick=function(){ask=false;render()};if(y)y.onclick=function(){S={items:[],date:null,hosp:'',files:[]};ask=false;save();msg='सारा डेटा हटा दिया गया';render()}}
+function wire(){var c=$('clr'),y=$('yes'),n=$('no');if(c)c.onclick=function(){ask=true;render()};if(n)n.onclick=function(){ask=false;render()};if(y)y.onclick=function(){S={items:[],date:null,hosp:'',files:[],ts:Date.now()};ask=false;save();msg='सारा डेटा हटा दिया गया';render()}}
 function key(n){return n.toLowerCase().replace(/\s+/g,' ').trim()}
 function merge(list){var M={};S.items.forEach(function(it){M[key(it.name)]=it});
   list.forEach(function(it){var o=M[key(it.name)];if(!o){S.items.push(it);M[key(it.name)]=it;return}
@@ -190,7 +364,7 @@ $('file').onchange=async function(e){
       notes.push(r.items.reduce(function(a,it){return a+it.batches.length},0)+' बैच जुड़े'+(r.warn.length?' (⚠ '+r.warn.length+' लाइनें जाँचें)':''));
     }catch(err){notes.push(f.name+': पढ़ नहीं पाया – '+err.message)}
   }
-  save();q='';view=null;ask=false;
+  S.ts=Date.now();save();pstock=true;rsync();q='';view=null;ask=false;
   var nb=S.items.reduce(function(a,it){return a+it.batches.length},0);
   msg='कुल '+S.items.length+' आइटम, '+nb+' बैच। '+notes.join('; ');
   e.target.value='';render();
